@@ -2,6 +2,14 @@
 
 lmbio is a static lmscript `_dsl_` host for systems biology: reaction networks, stiff ODEs (CVODE), steady states (KINSOL), Gillespie SSA and SBML import/export (C++, CMake).
 
+## Relationships
+
+```repo-map
+repo: lmctl-ai/lmbio
+depends_on: lmctl-ai/lmcode-cpp, lmctl-ai/lmplot
+dependents: lmctl-ai/lmgallery
+```
+
 Start at [durable-memory/index.md](durable-memory/index.md). It has the 60-second takeover, build/test chapters, CI notes and open items.
 
 ## Quick commands
