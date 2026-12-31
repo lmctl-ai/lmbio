@@ -1,6 +1,6 @@
 # lmbio durable memory
 
-`lmbio` is a static, dependency-free lmscript `_dsl_` host for systems biology, chemical reaction kinetics, ODE/SSA simulation, and SBML model exchange.
+`lmbio` is a static, dependency-free lmscript `_lmcode_` host for systems biology, chemical reaction kinetics, ODE/SSA simulation, and SBML model exchange.
 Repository: https://github.com/lmctl-ai/lmbio.
 
 ## 60-second takeover
@@ -37,7 +37,7 @@ scripts/sync-sdk.sh                   # Refetches pinned cpp/dslvm.hpp and verif
 ## Adding an example or function
 
 ### Adding an example
-1. Create `examples/<name>.lms` using `_dsl_ cli="lmbio" install="github:lmctl-ai/lmbio@latest"`.
+1. Create `examples/<name>.lms` using `_lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest"`.
 2. Verify execution: `build/lmbio run examples/<name>.lms` or via `lmscript`.
 3. Add the example to `./test.sh` test run list.
 4. Add any visual output to `docs/images/<name>.png` and update `README.md` with demo table and `lmctl autorun` command.

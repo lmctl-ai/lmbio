@@ -5,4 +5,5 @@ bio.assert_close(r.final("A"), 0.7357589, 0.001);
 bio.assert_close(r.final("B"), 1.2642411, 0.001);
 bio.assert_close(r.final("A") + r.final("B"), 2.0, 0.001);
 end _lmcode_
-savedsl(p, "build/rules.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

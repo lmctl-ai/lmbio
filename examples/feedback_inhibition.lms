@@ -6,6 +6,7 @@
 # width proportional to flux.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("branch").compartment("cell", 1.0);
 m.species("A", "cell", 0.0).species("B", "cell", 0.0).species("P1", "cell", 0.0).species("P2", "cell", 0.0);
 m.param("v0", 10.0).param("Ki", 1.0).param("k1", 1.0).param("k2", 2.0).param("k3", 0.5).param("d1", 1.0).param("d2", 1.0);
@@ -25,12 +26,12 @@ for (k in range(0, 2)) {
   let j0 = 10.0 / (1.0 + s.final("P1"));
   bio.assert_close(j0, j1 + j2, 0.000001);
   bio.assert_close(d1 * s.final("P1"), j1, 0.000001);
-  bio.print("flux," + str(k) + "," + str(j0) + "," + str(j1) + "," + str(j2) + "," + str(s.final("A")) + "," + str(s.final("B")) + "," + str(s.final("P1")) + "," + str(s.final("P2")));
+  _lines.add("flux," + str(k) + "," + str(j0) + "," + str(j1) + "," + str(j2) + "," + str(s.final("A")) + "," + str(s.final("B")) + "," + str(s.final("P1")) + "," + str(s.final("P2")));
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/feedback_inhibition.dslb");
-r = system ${dsl_cli(p)} --lmcode build/feedback_inhibition.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 J0 = [0.0, 0.0];
 J1 = [0.0, 0.0];
 J2 = [0.0, 0.0];
@@ -39,7 +40,7 @@ CB = ["", ""];
 CP1 = ["", ""];
 CP2 = ["", ""];
 fn T(x) { return str(round(x * 100) / 100); }
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "flux,")) {
     f = split(line, ",");
     k = num(f[1]);
@@ -121,8 +122,7 @@ for (panel in range(0, 2)) {
 scene.text(36.0, 506.0, 14.0, ${foot}, "#1d2733", 890.0);
 scene.render_png("build/rendered/feedback_inhibition.png", 960, 540, 1);
 end _lmcode_
-savedsl(d, "build/feedback_inhibition-draw.dslb");
-r = system ${dsl_cli(d)} --lmcode build/feedback_inhibition-draw.dslb;
-assert(r.code == 0);
+r = run_lmcode(d);
+assert(r.ok, json_stringify(r));
 copy_file("build/rendered/feedback_inhibition.png", "images/feedback_inhibition.png");
 println("wrote images/feedback_inhibition.png");

@@ -3,6 +3,7 @@
 # with Km = (koff + kcat)/kon = 1 and Vmax = kcat E0 = 0.05, without assuming it.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("enzyme").compartment("cell", 1.0).species("E", "cell", 0.01).species("S", "cell", 1.0).species("ES", "cell", 0.0).species("P", "cell", 0.0);
 m.param("kon", 10.0).param("koff", 5.0).param("kcat", 5.0);
 m.reaction("bind", "E + S -> ES", "kon*E*S").reversible("bind", "koff*ES").reaction("turnover", "ES -> E + P", "kcat*ES");
@@ -14,18 +15,18 @@ for (i in range(0, 9)) {
   let v = 5.0 * early.max("ES");
   let mm = 0.05 * s0 / (1.0 + s0);
   bio.assert_close(v, mm, 0.03 * mm);
-  bio.print("row," + str(s0) + "," + str(v));
+  _lines.add("row," + str(s0) + "," + str(v));
   if (i >= 2 && i <= 6) {
     let course = m.simulate(0.0, 60.0, 301);
     course.save_csv("build/examples/enzyme_saturation_" + str(i) + ".csv");
   }
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/enzyme_saturation.dslb");
-r = system ${dsl_cli(p)} --lmcode build/enzyme_saturation.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 csv = "S0,v0\n";
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "row,")) { csv = csv + substr(line, 4) + "\n"; }
 }
 write_file("build/examples/enzyme_saturation_rates.csv", csv);
@@ -55,7 +56,6 @@ plot.cmd("plot 0.05*x/(1+x) with lines lw 3 lc rgb '#df6b38' title 'Michaelis-Me
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(v, "build/enzyme_saturation-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/enzyme_saturation-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/enzyme_saturation.png");

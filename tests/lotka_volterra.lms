@@ -9,4 +9,5 @@ for (i in range(0, r.rows())) {
   bio.assert_close(r.value("H", i), h0, 0.00001);
 }
 end _lmcode_
-savedsl(p, "build/lotka_volterra.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

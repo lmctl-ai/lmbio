@@ -1,6 +1,6 @@
 # AGENTS.md
 
-lmbio is a static lmscript `_dsl_` host for systems biology: reaction networks, stiff ODEs (CVODE), steady states (KINSOL), Gillespie SSA and SBML import/export (C++, CMake).
+lmbio is a static lmscript `_lmcode_` host for systems biology: reaction networks, stiff ODEs (CVODE), steady states (KINSOL), Gillespie SSA and SBML import/export (C++, CMake).
 
 ## Relationships
 

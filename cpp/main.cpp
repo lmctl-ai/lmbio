@@ -6,8 +6,10 @@
 #include "schema_embedded.hpp"
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #ifdef _WIN32
@@ -104,7 +106,7 @@ void register_host(dslvm::Registry &r, Host &h) {
     return Value::none();
   });
   check(r, "Bio", "print", {"string"}, "void", [](void *, Args &a) {
-    std::cout << a[0].s << '\n';
+    std::cerr << a[0].s << '\n';
     return Value::none();
   });
   check(r, "Model", "compartment", {"string", "float"}, "Model",
@@ -275,7 +277,7 @@ int main(int argc, char **argv) {
       return 0;
     }
     std::cerr << usage;
-    return 2;
+    return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid execution arguments"));
   }
   if (argc == 2 && std::string(argv[1]) == "--lmcode-signatures") {
     for (const auto &s : reg.signatures())
@@ -290,30 +292,45 @@ int main(int argc, char **argv) {
   }
   if (argc <= dsl_arg || std::string(argv[dsl_arg]) != "--lmcode") {
     std::cerr << usage;
-    return 2;
+    return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid execution arguments"));
   }
   std::vector<std::string> files;
   for (int i = dsl_arg + 1; i < argc; i++) {
     if (std::string(argv[i]) == "--dry-run") {
       if (dry) {
         std::cerr << usage;
-        return 2;
+        return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid execution arguments"));
       }
       dry = true;
     } else if (std::string(argv[i]).empty() ||
                std::string(argv[i]).rfind("--", 0) == 0) {
       std::cerr << usage;
-      return 2;
+      return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid execution arguments"));
     } else
       files.push_back(argv[i]);
   }
   if (files.empty()) {
     std::cerr << usage;
-    return 2;
+    return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid execution arguments"));
   }
   if (!membudget::configure("lmbio", "LMBIO_MAX_MEMORY_MB")) {
     std::cerr << usage;
-    return 2;
+    return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "invalid LMBIO_MAX_MEMORY_MB"));
+  }
+  // Dry mode is invocation-wide: run_lmcode supplies it in LMCODE_INVOCATION_FILE metadata; the
+  // standalone --dry-run flag requests the same mode when no metadata is present.
+  std::optional<dslvm::InvocationResults> holder;
+  try {
+    if (dry && !std::getenv("LMCODE_INVOCATION_FILE"))
+      holder.emplace(dslvm::InvocationResults::from_command(files, true));
+    else
+      holder.emplace(dslvm::InvocationResults::from_command(files));
+  } catch (const dslvm::Error &e) {
+    return dslvm::failure_frame("cli", e);
+  }
+  auto &results = *holder;
+  if (dry && !results.dry()) {
+    return dslvm::failure_frame("cli", dslvm::Error("CLI_USAGE", "--dry-run contradicts real-mode invocation metadata"));
   }
   const std::string schema(
       reinterpret_cast<const char *>(lmbio::embedded_schema),
@@ -321,29 +338,59 @@ int main(int argc, char **argv) {
   dslvm::Context ctx;
   Bio bio;
   ctx.set("bio", &bio);
-  std::vector<dslvm::Program> programs;
-  for (const auto &file : files)
+  // Release this reserve before formatting a failure frame if the memory budget is exhausted.
+  std::unique_ptr<char[]> reserve;
+  try {
+    reserve = std::make_unique<char[]>(1 << 20);
+  } catch (const std::exception &e) {
+    results.fail(std::nullopt, "run", dslvm::Error(e.what()));
+    return results.write_frame(std::cout);
+  }
+  dslvm::ResultContract contract;
+  try {
+    contract = dslvm::ResultContract::from_schema(schema);
+  } catch (const dslvm::Error &e) {
+    reserve.reset();
+    results.fail(std::nullopt, "load", e);
+    return results.write_frame(std::cout);
+  }
+  std::vector<std::pair<size_t, dslvm::Program>> programs;
+  for (const auto &part : results.registrations()) {
     try {
-      programs.push_back(
-          dslvm::Program::load(dslvm::read_file(file), schema, reg));
+      programs.emplace_back(
+          part.index,
+          dslvm::Program::load(dslvm::read_file(part.file), schema, reg));
     } catch (const dslvm::Error &e) {
-      return dslvm::report_error("load", e);
+      reserve.reset();
+      results.fail(part.index, "load", e);
+      return results.write_frame(std::cout);
     } catch (const std::exception &e) {
-      return dslvm::report_error("load", dslvm::Error(e.what()));
+      reserve.reset();
+      results.fail(part.index, "load", dslvm::Error(e.what()));
+      return results.write_frame(std::cout);
     }
-  if (dry) {
-    dslvm::report_ok();
-    return 0;
   }
-  for (const auto &p : programs) {
+  for (auto &[index, p] : programs) {
     try {
-      p.run(ctx, reg);
+      results.select(index, reg, contract);
+      if (!results.dry()) p.run(ctx, reg);
+      results.complete(index);
     } catch (const dslvm::Error &e) {
-      return dslvm::report_error("run", e);
+      reserve.reset();
+      std::cerr << e.what() << "\n";
+      results.fail(index, e.code == "APP_FAIL" ? "app" : "run", e);
+      break;
     } catch (const std::exception &e) { // the budget, raised inside the VM
-      return dslvm::report_error("run", dslvm::Error(e.what()));
+      reserve.reset();
+      std::cerr << e.what() << "\n";
+      results.fail(index, "run", dslvm::Error(e.what()));
+      break;
+    } catch (...) {
+      reserve.reset();
+      std::cerr << "unknown exception\n";
+      results.fail(index, "app", dslvm::Error("APP_FAIL", "unknown exception"));
+      break;
     }
-    dslvm::report_ok();
   }
-  return 0;
+  return results.write_frame(std::cout);
 }

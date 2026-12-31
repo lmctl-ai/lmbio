@@ -5,6 +5,7 @@
 # model from the previous interval's end state; AUC is integrated as a rate rule.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("oral_one_compartment").compartment("body", 1.0).species("G", "body", 0.0).species("C", "body", 0.0);
 m.param("ka", 1.0).param("ke", 0.11552453009332421).param("AUC", 0.0);
 m.reaction("absorb", "G -> C", "ka*G").reaction("eliminate", "C ->", "ke*C");
@@ -45,16 +46,16 @@ for (regimen in range(0, 2)) {
   bio.assert_close(auc_last / tau, 800.0 / 24.0 / clearance, 0.05);
   let percent = 100.0 * float(inside) / float(samples);
   if (regimen == 0) { bio.assert_true(percent > 99.9); } else { bio.assert_true(percent < 70.0); }
-  bio.print("window," + tag + "," + str(floor(percent + 0.5)) + "," + str(auc_last / tau));
+  _lines.add("window," + tag + "," + str(floor(percent + 0.5)) + "," + str(auc_last / tau));
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/pk_dosing.dslb");
-r = system ${dsl_cli(p)} --lmcode build/pk_dosing.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 q12 = "";
 q24 = "";
 avg = "";
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "window,")) {
     parts = split(line, ",");
     if (parts[1] == "q12") { q12 = parts[2]; avg = str(round(num(parts[3]) * 10) / 10); } else { q24 = parts[2]; }
@@ -81,7 +82,6 @@ plot.cmd("set label 3 'ineffective' at graph 1.015, first 1.5 left tc rgb '#8a8f
 plot.cmd(${"plot for [k=0:7] sprintf('build/examples/pk_dosing_q12_%d.csv', k) using 1:3 with lines lw 3 lc rgb '#007f86' title (k==0 ? '" + key12 + "' : ''), for [k=0:3] sprintf('build/examples/pk_dosing_q24_%d.csv', k) using 1:3 with lines lw 3 lc rgb '#df6b38' title (k==0 ? '" + key24 + "' : '')"});
 plot.close();
 end _lmcode_
-savedsl(v, "build/pk_dosing-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/pk_dosing-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/pk_dosing.png");

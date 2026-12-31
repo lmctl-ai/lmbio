@@ -11,4 +11,5 @@ let n = bio.load_sbml("build/roundtrip.xml");
 let q = n.simulate(0.0, 2.0, 21);
 bio.assert_close(q.final("A"), r.final("A"), 0.001);
 end _lmcode_
-savedsl(p, "build/sbml_roundtrip.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

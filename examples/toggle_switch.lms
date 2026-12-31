@@ -4,6 +4,7 @@
 # lmbio integrates 22 starting points; lmdraw draws the circuit next to the phase portrait.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("toggle").compartment("cell", 1.0).species("U", "cell", 0.0).species("V", "cell", 0.0).param("a", 10.0);
 m.reaction("make_U", " -> U", "a/(1 + V^2)").reaction("dilute_U", "U ->", "U");
 m.reaction("make_V", " -> V", "a/(1 + U^2)").reaction("dilute_V", "V ->", "V");
@@ -16,7 +17,7 @@ let w = high.final("V");
 bio.assert_close(u, 10.0 / (1.0 + w * w), 0.000001);
 bio.assert_close(w, 10.0 / (1.0 + u * u), 0.000001);
 bio.assert_true(u > 9.0 && w < 0.2);
-bio.print("state," + str(u) + "," + str(w));
+_lines.add("state," + str(u) + "," + str(w));
 # the saddle on the diagonal is an exact fixed point
 m.set("U", 2.0).set("V", 2.0);
 let saddle = m.simulate(0.0, 5.0, 6);
@@ -39,13 +40,13 @@ for (k in range(0, 22)) {
   if (k >= 20) { bio.assert_close(run.final("U"), 2.0, 0.001); }
   run.save_csv("build/examples/toggle_switch_" + str(k) + ".csv");
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/toggle_switch.dslb");
-r = system ${dsl_cli(p)} --lmcode build/toggle_switch.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 hi = 0.0;
 lo = 0.0;
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "state,")) {
     parts = split(line, ",");
     hi = num(parts[1]);
@@ -150,8 +151,7 @@ scene.text(${F(lx + 14.0)}, ${F(ly + 4.0)}, 13.0, "V-on", "#3a4378");
 scene.text(${F(sx + 12.0)}, ${F(sy - 10.0)}, 13.0, "saddle", "#1d2733");
 scene.render_png("build/rendered/toggle_switch.png", 960, 540, 1);
 end _lmcode_
-savedsl(d, "build/toggle_switch-draw.dslb");
-r = system ${dsl_cli(d)} --lmcode build/toggle_switch-draw.dslb;
-assert(r.code == 0);
+r = run_lmcode(d);
+assert(r.ok, json_stringify(r));
 copy_file("build/rendered/toggle_switch.png", "images/toggle_switch.png");
 println("wrote images/toggle_switch.png");

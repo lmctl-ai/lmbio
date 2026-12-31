@@ -3,4 +3,5 @@ let m = bio.model("sensitivity").compartment("cell", 1.0).species("A", "cell", 1
 let r = m.sensitivity("k", 0.0, 2.0, 21, 0.00001);
 bio.assert_close(r.final("A"), -2.0, 0.01);
 end _lmcode_
-savedsl(p, "build/sensitivity.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

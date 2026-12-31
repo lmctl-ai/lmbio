@@ -5,10 +5,8 @@ let r = m.simulate(0.0, 20.0, 201);
 bio.assert_close(r.final("S") + r.final("ES") + r.final("P"), 10.0, 0.001);
 r.save_csv("build/examples/biochemical_network.csv");
 end _lmcode_
-savedsl(p, "build/biochemical_network.dslb");
-r = system ${dsl_cli(p)} --lmcode build/biochemical_network.dslb;
-if (r.code!=0) { println(r.stdout); println(r.stderr); }
-assert(r.code==0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 
 mkdir("build/visual");
 mkdir("images");
@@ -28,8 +26,7 @@ plot.cmd("set ylabel 'Concentration'");
 plot.cmd("plot 'build/examples/biochemical_network.csv' using 1:2 with lines ls 1 title 'Substrate', '' using 1:4 with lines ls 3 title 'Complex', '' using 1:5 with lines ls 2 title 'Product'");
 plot.close();
 end _lmcode_
-savedsl(v,"build/visual/biochemical_network.dslb");
-r = system ${dsl_cli(v)} --lmcode build/visual/biochemical_network.dslb;
-assert(r.code==0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 
 println("wrote images/biochemical_network.png");

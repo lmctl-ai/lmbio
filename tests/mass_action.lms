@@ -29,4 +29,5 @@ v.set("cell", 4.0);
 bio.assert_close(v.get("cell"), 4.0, 0.0);
 bio.assert_close(v.simulate(0.0, 1.0, 11).final("A"), pow(2.718281828459045, -0.25), 0.000001);
 end _lmcode_
-savedsl(p, "build/mass_action.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
