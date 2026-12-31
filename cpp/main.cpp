@@ -385,6 +385,11 @@ int main(int argc, char **argv) {
       std::cerr << e.what() << "\n";
       results.fail(index, "run", dslvm::Error(e.what()));
       break;
+    } catch (...) {
+      reserve.reset();
+      std::cerr << "unknown exception\n";
+      results.fail(index, "app", dslvm::Error("APP_FAIL", "unknown exception"));
+      break;
     }
   }
   return results.write_frame(std::cout);
