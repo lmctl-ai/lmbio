@@ -7,4 +7,5 @@ for (i in range(1, 4)) {
   k = k + 0.1;
 }
 end _lmcode_
-savedsl(p, "build/parameter_scan.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

@@ -3,9 +3,8 @@ p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
 let m=bio.model("logistic").compartment("v",1.0).species("N","v",1.0).reaction("growth","N -> 2 N","0.8*N").reaction("crowd","N ->","0.008*N*N");
 let r=m.simulate(0.0,15.0,301);bio.assert_close(r.final("N"),99.93921,0.001);r.save_csv("build/examples/logistic_limit.csv");
 end _lmcode_
-savedsl(p, "build/logistic_limit.dslb");
-r = system ${dsl_cli(p)} --lmcode build/logistic_limit.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 
 mkdir("build/visual");
 mkdir("images");
@@ -26,8 +25,7 @@ plot.cmd("set xrange [0:15]");
 plot.cmd("plot 'build/examples/logistic_limit.csv' using 1:2 with lines ls 1 title 'Population', 100 with lines ls 2 dt 2 title 'Carrying capacity'");
 plot.close();
 end _lmcode_
-savedsl(v,"build/visual/logistic_limit.dslb");
-r = system ${dsl_cli(v)} --lmcode build/visual/logistic_limit.dslb;
-assert(r.code==0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 
 println("wrote images/logistic_limit.png");

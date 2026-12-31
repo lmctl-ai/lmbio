@@ -3,9 +3,8 @@ p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
 let m=bio.model("cascade").compartment("v",1.0).species("A","v",1.0).species("B","v",0.0).species("C","v",0.0).reaction("first","A -> B","A").reaction("next","B -> C","B");
 let r=m.simulate(0.0,8.0,161);bio.assert_close(r.final("C"),0.99698084,0.00001);r.save_csv("build/examples/cascade_delay.csv");
 end _lmcode_
-savedsl(p, "build/cascade_delay.dslb");
-r = system ${dsl_cli(p)} --lmcode build/cascade_delay.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 
 mkdir("build/visual");
 mkdir("images");
@@ -25,8 +24,7 @@ plot.cmd("set ylabel 'Concentration'");
 plot.cmd("plot 'build/examples/cascade_delay.csv' using 1:2 with lines ls 1 title 'A', '' using 1:3 with lines ls 3 title 'B', '' using 1:4 with lines ls 2 title 'C'");
 plot.close();
 end _lmcode_
-savedsl(v,"build/visual/cascade_delay.dslb");
-r = system ${dsl_cli(v)} --lmcode build/visual/cascade_delay.dslb;
-assert(r.code==0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 
 println("wrote images/cascade_delay.png");

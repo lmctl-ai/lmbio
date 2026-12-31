@@ -26,4 +26,5 @@ let joined = part.append(quiet.simulate(1.0, 2.0, 11));
 bio.assert_true(joined.rows() == 21);
 bio.assert_close(joined.final("A"), pow(2.718281828459045, -2.0), 0.000001);
 end _lmcode_
-savedsl(p, "build/dosing.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

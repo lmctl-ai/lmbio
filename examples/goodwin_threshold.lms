@@ -5,6 +5,7 @@
 # threshold from the formula and checks it against simulated amplitudes.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("goodwin").compartment("cell", 1.0).species("x", "cell", 0.1).species("y", "cell", 0.2).species("z", "cell", 0.3).param("a", 10.0).param("n", 10.0);
 m.reaction("transcribe", " -> x", "a/(1 + z^n)").reaction("x_decay", "x ->", "x");
 m.reaction("translate", " -> y", "x").reaction("y_decay", "y ->", "y");
@@ -33,18 +34,18 @@ for (j in range(0, 41)) {
     top = max(top, r.value("x", i));
     bottom = min(bottom, r.value("x", i));
   }
-  bio.print("row," + str(n) + "," + str(top - bottom) + "," + str(gain));
+  _lines.add("row," + str(n) + "," + str(top - bottom) + "," + str(gain));
   if (j == 4 || j == 20 || j == 40) { r.save_csv("build/examples/goodwin_threshold_" + str(j) + ".csv"); }
 }
 bio.assert_true(threshold > 8.0);
-bio.print("threshold," + str(threshold));
+_lines.add("threshold," + str(threshold));
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/goodwin_threshold.dslb");
-r = system ${dsl_cli(p)} --lmcode build/goodwin_threshold.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 csv = "n,amplitude,gain\n";
 threshold = 0.0;
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "row,")) { csv = csv + substr(line, 4) + "\n"; }
   if (starts_with(line, "threshold,")) { threshold = num(split(line, ",")[1]); }
 }
@@ -77,7 +78,6 @@ plot.cmd("plot 'build/examples/goodwin_threshold_sweep.csv' using 1:2 with lines
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(v, "build/goodwin_threshold-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/goodwin_threshold-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/goodwin_threshold.png");

@@ -4,6 +4,7 @@
 # herd-immunity threshold 1 - 1/R0.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("sir").compartment("population", 1.0).species("S", "population", 0.9999).species("I", "population", 0.0001).species("R", "population", 0.0);
 m.param("beta", 0.2).param("gamma", 0.1);
 m.reaction("infection", "S + I -> 2 I", "beta*S*I").reaction("recovery", "I -> R", "gamma*I");
@@ -19,17 +20,17 @@ for (i in range(0, 8)) {
   }
   bio.assert_close(run.final("S"), s, 0.0002);
   bio.assert_true(1.0 - run.final("S") > 1.0 - 1.0 / r0);
-  bio.print("row," + str(r0) + "," + str(run.final("R") + run.final("I")) + "," + str(run.max("I")) + "," + str(run.time_of_max("I")));
+  _lines.add("row," + str(r0) + "," + str(run.final("R") + run.final("I")) + "," + str(run.max("I")) + "," + str(run.time_of_max("I")));
   if (i == 1 || i == 3 || i == 5 || i == 7) {
     run.save_csv("build/examples/sir_epidemic_" + str(i) + ".csv");
   }
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/sir_epidemic.dslb");
-r = system ${dsl_cli(p)} --lmcode build/sir_epidemic.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 csv = "R0,attack,peak,peak_day\n";
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "row,")) { csv = csv + substr(line, 4) + "\n"; }
 }
 write_file("build/examples/sir_epidemic_sizes.csv", csv);
@@ -55,7 +56,6 @@ plot.cmd("unset parametric");
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(v, "build/sir_epidemic-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/sir_epidemic-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/sir_epidemic.png");

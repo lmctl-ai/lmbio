@@ -5,6 +5,7 @@
 # half-rise time tends to ln(8/7)/3 = 0.0445 and the speed-up to 15.6.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let m = bio.model("autoregulation").compartment("cell", 1.0).species("X", "cell", 0.0).param("b", 1.0).param("K", 1.0).param("feedback", 0.0);
 # feedback = 0: constant production b; feedback = 1: production b/(1 + (X/K)^2)
 m.reaction("make", " -> X", "b*(1 - feedback) + feedback*b/(1 + (X/K)^2)").reaction("dilute", "X ->", "X");
@@ -28,17 +29,17 @@ for (j in range(0, 13)) {
     bio.assert_close(half, 0.6931471805599453, 0.0005);
     r.save_csv("build/examples/negative_autoregulation_simple.csv");
   } else {
-    bio.print("row," + str(1.0 / K) + "," + str(0.6931471805599453 / half));
+    _lines.add("row," + str(1.0 / K) + "," + str(0.6931471805599453 / half));
     if (j == 2 || j == 6 || j == 11) { r.save_csv("build/examples/negative_autoregulation_" + str(j) + ".csv"); }
   }
   if (j == 11) { bio.assert_close(half, 0.044510, 0.0015); }
 }
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/negative_autoregulation.dslb");
-r = system ${dsl_cli(p)} --lmcode build/negative_autoregulation.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 csv = "strength,speedup\n";
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "row,")) { csv = csv + substr(line, 4) + "\n"; }
 }
 write_file("build/examples/negative_autoregulation_speedup.csv", csv);
@@ -66,7 +67,6 @@ plot.cmd("plot 15.573 with lines lw 2 dt 2 lc rgb '#df6b38' title 'Limit 3 ln2 /
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(v, "build/negative_autoregulation-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/negative_autoregulation-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/negative_autoregulation.png");

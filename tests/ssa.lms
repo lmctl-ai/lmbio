@@ -6,4 +6,5 @@ bio.assert_close(a.final("X"), b.final("X"), 0.0);
 bio.assert_true(a.final("X") >= 0.0);
 bio.assert_true(a.max("X") >= a.final("X"));
 end _lmcode_
-savedsl(p, "build/ssa.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

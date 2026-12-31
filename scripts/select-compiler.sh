@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-MIN_VERSION="0.2.420"
+MIN_VERSION="0.2.460"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/lmcode-compiler-XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 case "$(uname -s)" in
@@ -9,7 +9,7 @@ esac
 candidate="${LMSCRIPT_BIN:-}"
 if [[ -z "$candidate" ]]; then candidate="$(command -v lmscript || true)"; fi
 if [[ -z "$candidate" ]]; then echo "error: no lmscript compiler found; install @lmctl-ai/lmctl >= $MIN_VERSION or set LMSCRIPT_BIN" >&2; exit 2; fi
-# Verify source compiler capabilities below; package version may be historical.
+# Qualify actual source compiler capabilities, not its package version.
 SCHEMA="$WORK/implicit-std.schema.json"
 PROBE="$WORK/probe.lms"
 cat > "$SCHEMA" <<'JSON'
@@ -25,20 +25,11 @@ def source(marker):
             '  STD_PROBE\n'
             'let n = str_len(value);\n'
             f'end {marker}\n'
-            f'savedsl(p, {json.dumps(str(pathlib.Path(work) / (marker[1:-1] + ".dslb")))});\n')
-pathlib.Path(probe).write_text(source('_dsl_'))
+            'b = lmcode_build(["lmbio", "--lmcode"]);\n'
+            'b.add(p, ["$DSLFILE"]);\n'
+            'r = run_lmcode(b);\n')
 pathlib.Path(work, 'probe-lmcode.lms').write_text(source('_lmcode_'))
 PY
-for source in "$PROBE" "$WORK/probe-lmcode.lms"; do
-  out="$WORK/$(basename "$source" .lms | sed 's/^probe$/dsl/; s/^probe-lmcode$/lmcode/')".dslb
-  "$candidate" "$source" "$out" >"$WORK/compiler.out" 2>"$WORK/compiler.err" || { cat "$WORK/compiler.err" >&2; exit 2; }
-  python3 - "$out" "$SCHEMA" <<'PY'
-import hashlib, pathlib, sys
-bytecode = pathlib.Path(sys.argv[1]).read_bytes()
-schema = pathlib.Path(sys.argv[2]).read_bytes()
-if bytecode[:6] != b'DSLB\x00\x06': raise SystemExit('error: compiler did not emit DSL bytecode v6')
-if bytecode[6:38] != hashlib.sha256(schema).digest(): raise SystemExit('error: bytecode schema hash does not match raw host schema bytes')
-PY
-done
+"$candidate" --check "$WORK/probe-lmcode.lms" >"$WORK/compiler.out" 2>"$WORK/compiler.err" || { cat "$WORK/compiler.err" >&2; echo "error: install @lmctl-ai/lmctl >= $MIN_VERSION; compiler cannot check an _lmcode_ block against the host schema" >&2; exit 2; }
 "$candidate" --lmcode-signatures "$SCHEMA" | grep -Fq 'fn str_len(string) -> int' || { echo "error: compiler inspection surface lacks implicit std fn str_len(string) -> int" >&2; exit 2; }
 printf '%s\n' "$candidate"

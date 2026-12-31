@@ -4,4 +4,5 @@ let r = m.simulate(0.0, 20.0, 101);
 bio.assert_close(r.final("S") + r.final("ES") + r.final("P"), 10.0, 0.001);
 bio.assert_close(r.final("E") + r.final("ES"), 1.0, 0.001);
 end _lmcode_
-savedsl(p, "build/michaelis_menten.dslb");
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));

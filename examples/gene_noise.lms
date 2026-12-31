@@ -5,6 +5,7 @@
 # Gillespie SSA checks both against the formulas; the ODE predicts only the mean.
 mkdir("build/examples");
 p = _lmcode_ cli="lmbio" install="github:lmctl-ai/lmbio@latest";
+let _lines = str_list();
 let direct = bio.model("birth_death").compartment("cell", 1.0).species("P", "cell", 0.0).param("k", 10.0).param("g", 1.0);
 direct.reaction("make", " -> P", "k").reaction("decay", "P ->", "g*P");
 let ode = direct.simulate(0.0, 8.0, 161);
@@ -44,14 +45,14 @@ let bmean = bsum / 79001.0;
 let bfano = (bsq / 79001.0 - bmean * bmean) / bmean;
 bio.assert_close(bmean, 10.0, 0.5);
 bio.assert_close(bfano, 1.0 + 5.0 * 1.0 / 1.1, 0.6);
-bio.print("stats," + str(mean) + "," + str(fano) + "," + str(bmean) + "," + str(bfano));
+_lines.add("stats," + str(mean) + "," + str(fano) + "," + str(bmean) + "," + str(bfano));
+lmcode_return_put("lines", _lines);
 end _lmcode_
-savedsl(p, "build/gene_noise.dslb");
-r = system ${dsl_cli(p)} --lmcode build/gene_noise.dslb;
-assert(r.code == 0);
+r = run_lmcode(p);
+assert(r.ok, json_stringify(r));
 fd = "";
 fb = "";
-for (line in split(r.stdout, "\n")) {
+for (line in r.result.lines) {
   if (starts_with(line, "stats,")) {
     parts = split(line, ",");
     fd = str(round(num(parts[2]) * 100) / 100);
@@ -84,7 +85,6 @@ plot.cmd(${"plot 'build/examples/gene_noise_direct.csv' every ::1000 using 2:(1.
 plot.cmd("unset multiplot");
 plot.close();
 end _lmcode_
-savedsl(v, "build/gene_noise-plot.dslb");
-r = system ${dsl_cli(v)} --lmcode build/gene_noise-plot.dslb;
-assert(r.code == 0);
+r = run_lmcode(v);
+assert(r.ok, json_stringify(r));
 println("wrote images/gene_noise.png");
